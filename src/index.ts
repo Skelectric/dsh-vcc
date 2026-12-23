@@ -13,7 +13,7 @@
 import { appendFileSync } from 'node:fs'
 import { BasicCompactionEngine } from '@deepseek-ai/dsh-compaction-basic'
 import { ManualCompactionError, toolPairingBalancedAfter } from '@deepseek-ai/dsh-compaction'
-import { compactSurfaceRegion, selectCompactableRange } from '@deepseek-ai/dsh-compaction-basic/src/region.ts'
+import { assertNoActiveCompaction, selectCompactableRange } from '@deepseek-ai/dsh-compaction-basic/src/region.ts'
 import { compileMessages, surfaceMessages } from './dsh/compile.ts'
 import { closingMessageSeq } from './dsh/manual-range.ts'
 import { registerRecallTool } from './dsh/recall-tool.ts'
@@ -91,8 +91,9 @@ export default class DshVccCompactionEngine extends BasicCompactionEngine {
    * when it is a complete step boundary, and otherwise defers to dsh's own
    * selection (an open tool step or a trailing user message).
    *
-   * The transaction is dsh's: same owner, stability, flush, and error mapping.
-   * `regionDependencies()` is private on the parent but present at runtime.
+   * The transaction is dsh's: same owner, stability, routed budgets, flush, and
+   * error mapping. `routedBudgets()` and `compactRange()` are private on the
+   * parent but present at runtime (like `regionDependencies()`).
    */
   override compactNow(agent: any, signal: AbortSignal, sourceCommandId?: any): Promise<any> {
     signal.throwIfAborted()
@@ -102,21 +103,25 @@ export default class DshVccCompactionEngine extends BasicCompactionEngine {
         try {
           operationSignal.throwIfAborted()
           const session = agent.session
-          const range = selectCompactableRange(session, this.ctx.tokenMeter.measure(session), 0)
-          if (range === null) return null
+          // 0.4.0 added the `keepUnread` argument; manual compaction keeps
+          // unread tool results after the checkpoint, as dsh's own compactNow does.
+          const range = selectCompactableRange(session, this.ctx.tokenMeter.measure(session), 0, true)
+          if (range === null) {
+            assertNoActiveCompaction(session, 'manual compaction')
+            return null
+          }
           const closing = closingMessageSeq(session)
           const end = closing !== undefined && toolPairingBalancedAfter(session, closing)
             ? closing
             : range.end
-          return await compactSurfaceRegion(
-            (this as any).regionDependencies(),
-            session,
+          return await (this as any).compactRange(
             range.start,
             end,
             agent,
             {
               owner: null,
               stability: 'selected-span',
+              ...(this as any).routedBudgets(session),
               ...sourceCommandId === undefined ? {} : { sourceCommandId },
               flush: async () => {
                 await this.ctx.sessions.flush(session)
