@@ -39,6 +39,7 @@ VENDORED = [
     "src/core/jsonl.ts",
     "src/core/lineage.ts",
     "src/core/load-messages.ts",
+    "src/core/nested-calls.ts",
     "src/core/normalize.ts",
     "src/core/rank.ts",
     "src/core/recall-request.ts",

@@ -1,6 +1,6 @@
 # Local diffs against upstream pi-vcc
 
-Upstream: `sting8k/pi-vcc` v0.11.2, commit `2da84918b90100c4cda0a1d468e42375c7253d61`.
+Upstream: `sting8k/pi-vcc` v0.13.1, commit `8b5ab22c0c2a778802c409f7f34f54bcaad198f6`.
 
 Everything under `src/core/` and `src/extract/` is upstream source. The only
 changes are mechanical, and `scripts/sync-upstream.py` reproduces them:
@@ -34,4 +34,7 @@ except for the `bun:test` import (a Node shim lives in `tests/bun-test.js`) and
 module specifiers. Tests that exercise the pi hook, tool registration, or pi
 type validation are not vendored: they import `src/hooks/before-compact.ts`
 and `src/tools/recall.ts`, pi-only modules this port does not include, so they
-remain upstream-only at the pi-vcc commit recorded in NOTICE.
+remain upstream-only at the pi-vcc commit recorded in NOTICE. `nested-calls.test.ts`
+is vendored for its core summary/recall-entry tests, with the pi recall-tool
+block omitted because it imports `src/tools/recall.ts`. `summary-messages.ts`
+is not vendored because it is pi-only (LLM branch summaries).

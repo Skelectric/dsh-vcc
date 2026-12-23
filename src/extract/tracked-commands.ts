@@ -1,4 +1,5 @@
 import type { NormalizedBlock } from "../types.ts";
+import { withNestedCalls } from "../core/nested-calls.ts";
 import { capItems } from "../core/format.ts";
 
 /** Maximum characters kept per captured entry (a truncated one-liner, not a
@@ -155,7 +156,7 @@ export const extractTrackedCommands = (
 
   const trackSsh = trackCommands.includes("ssh");
 
-  for (const b of blocks) {
+  for (const b of withNestedCalls(blocks)) {
     if (b.kind !== "tool_call" || b.name !== "bash") continue;
     const cmd = typeof b.args.command === "string" ? b.args.command : "";
     if (!cmd) continue;

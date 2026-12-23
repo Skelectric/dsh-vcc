@@ -29,6 +29,10 @@ export interface RecallView {
   currentTurn(): Set<number>;
 }
 
+/**
+ * `skipCustomTypes` is the setting of that name: extension messages of those
+ * types are left out of recall, as they are left out of summaries.
+ */
 // dsh: upstream's file-based view factory (openRecallView/findCurrentTurn) is
 // replaced by src/dsh/recall-view.ts, which builds the same RecallView from
 // dsh session events. `view.load(full)` and `view.widen()` are the whole seam
@@ -77,17 +81,18 @@ export const ignoredNote = (request: RecallRequest): string =>
     ? `Ignored: ${request.ignored.join(", ")} (${IGNORED_REASON[request.action.kind]}).\n\n`
     : "");
 
-/** Ceiling for one recall result, the 50 KB of Pi's read tool: one long entry
- *  (a base64 image on one line) must not flood the context. */
-export const RECALL_OUTPUT_CHARS = 50 * 1024;
+/** Ceiling for one recall result in UTF-8 bytes, as Pi's read tool counts its
+ *  50 KB: one long entry (a base64 image on one line) must not flood the context. */
+export const RECALL_OUTPUT_BYTES = 50 * 1024;
 
 const capOutput = (text: string): string => {
-  if (text.length <= RECALL_OUTPUT_CHARS) return text;
-  // Never split a surrogate pair.
-  const end = /[\uD800-\uDBFF]/.test(text[RECALL_OUTPUT_CHARS - 1]) ? RECALL_OUTPUT_CHARS - 1 : RECALL_OUTPUT_CHARS;
-  return `Warning: output clipped at ${end} of ${text.length} chars (one recall result is capped at 50 KB). ` +
+  const bytes = Buffer.byteLength(text, "utf8");
+  if (bytes <= RECALL_OUTPUT_BYTES) return text;
+  // encodeInto stops before a character that does not fit, so none is split.
+  const { read, written } = new TextEncoder().encodeInto(text, new Uint8Array(RECALL_OUTPUT_BYTES));
+  return `Warning: output clipped at ${written} of ${bytes} bytes (one recall result is capped at 50 KB). ` +
     `Ask for less at once: fewer expand indices, a narrower query, or a line range for file content ('#N:path:offset:limit').\n\n` +
-    `${text.slice(0, end)}\n...[clipped at 50 KB]`;
+    `${text.slice(0, read)}\n...[clipped at 50 KB]`;
 };
 
 export const runRecall = (request: RecallRequest, view: RecallView, hints: RecallPagingHints): string =>
@@ -137,15 +142,19 @@ const toolCallIds = (msg: Message | undefined): string[] =>
 /**
  * Full text of the requested entries. An expanded tool call brings its tool
  * results along (matched by toolCallId, clipped to PAIRED_RESULT_CHARS), so
- * the agent does not have to know the result sits at a later #N. Entries off
- * the current path are served from the whole session and named in a note.
+ * the agent does not have to know the result sits at a later #N. An entry also
+ * brings the extension messages shown under its #N, in reading order: they
+ * have no #N of their own, so this is the only way to read one in full.
+ * Entries off the current path are served from the whole session and named in
+ * a note.
  */
 const runExpand = (indices: number[], view: RecallView): string => {
   const pools = view.scope === "all" ? [view] : [view, view.widen()];
   const lookup = (i: number) => {
     for (const v of pools) {
       const { rendered, rawMessages } = v.load(true);
-      const pos = rendered.findIndex((m) => m.index === i);
+      // The entry itself, not an extension message shown under the same #N.
+      const pos = rendered.findIndex((m) => m.index === i && !m.attached);
       if (pos >= 0) return { entry: rendered[pos], raw: rawMessages[pos], v, pos };
     }
     return undefined;
@@ -160,10 +169,11 @@ const runExpand = (indices: number[], view: RecallView): string => {
   const out: SearchHit[] = [];
   for (const { hit } of found) {
     const { entry, raw, v, pos } = hit!;
+    const { rendered, rawMessages } = v.load(true);
+    const under = rendered.flatMap((m, j) => (m.attached && m.index === entry.index ? [j] : []));
+    out.push(...under.filter((j) => j < pos).map((j) => rendered[j]));
     out.push(entry);
     const ids = new Set(toolCallIds(raw));
-    if (ids.size === 0) continue;
-    const { rendered, rawMessages } = v.load(true);
     for (let j = pos + 1; j < rendered.length && ids.size > 0; j++) {
       const r = rawMessages[j] as any;
       // A call's results come before the next assistant message; past it, a
@@ -178,6 +188,7 @@ const runExpand = (indices: number[], view: RecallView): string => {
         : res.summary;
       out.push({ ...res, summary });
     }
+    out.push(...under.filter((j) => j > pos).map((j) => rendered[j]));
   }
 
   const header = `Expanded ${indices.map((i) => `#${i}`).join(", ")}`;

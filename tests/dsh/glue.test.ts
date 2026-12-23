@@ -65,7 +65,7 @@ describe('dsh glue', () => {
   it('compiles a session into sections with seq-backed refs', () => {
     const session = sample()
     const summary = compileMessages(session, surfaceMessages(session))
-    expect(summary).toContain('[Early Session Requests]')
+    expect(summary).not.toContain('[Early Session Requests]')
     expect(summary).toContain('redis cache eviction')
     expect(summary).toContain('(#2)')
     expect(summary).toContain('(#4)')

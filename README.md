@@ -91,6 +91,6 @@ reapplies the documented changes, so an upstream bump is a reviewable diff.
 
 ## Attribution
 
-pi-vcc 0.11.2, commit `2da84918`, MIT © 2026 sting8k. Upstream in turn credits
+pi-vcc 0.13.1, commit `8b5ab22`, MIT © 2026 sting8k. Upstream in turn credits
 VCC (lllyasviel) as inspiration and ports `mode:"touched"`, `#N:path`, and the
 session-global index rule from pi-blackhole (k0valik). See `NOTICE`.

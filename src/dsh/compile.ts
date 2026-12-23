@@ -51,7 +51,7 @@ export function compileMessages(session: any, messages: readonly any[]): string 
     if (isCompileArtifactMessage(messages[i])) continue
     // Harness-injected user messages (time-context, runtime-context,
     // skill-catalog, agent-instructions, approvals) are environment, not
-    // conversation: they would otherwise fill [Early Session Requests].
+    // conversation: they would otherwise appear as user messages in the summary.
     if (messages[i]?.role === 'user' && messages[i]?.source?.kind !== undefined && messages[i].source.kind !== 'user') continue
     const pi = toPiMessage(messages[i], toolNames, { includeReasoning: false })
     if (pi) pairs.push({ pi, seq: sourceIndices[i] })

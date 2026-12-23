@@ -7,9 +7,9 @@ for the mechanical changes listed in PATCHES.md.
 
 Upstream
 --------
-pi-vcc 0.11.2
+pi-vcc 0.13.1
 https://github.com/sting8k/pi-vcc
-commit 2da84918b90100c4cda0a1d468e42375c7253d61 (2026-10-29)
+commit 8b5ab22c0c2a778802c409f7f34f54bcaad198f6 (2026-12-09)
 MIT License, Copyright (c) 2026 sting8k
 
 Upstream credits, preserved here because parts of the vendored core derive

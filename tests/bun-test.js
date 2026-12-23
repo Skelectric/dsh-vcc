@@ -118,6 +118,16 @@ class Assertion {
   toBeNull() { this.#check(this.actual === null, `expected ${fmt(this.actual)} to be null`) }
   toBeNaN() { this.#check(Number.isNaN(this.actual), `expected ${fmt(this.actual)} to be NaN`) }
 
+  toEndWith(expected) {
+    const pass = typeof this.actual === 'string' && this.actual.endsWith(expected)
+    this.#check(pass, `expected ${fmt(this.actual)} to end with ${fmt(expected)}`)
+  }
+
+  toStartWith(expected) {
+    const pass = typeof this.actual === 'string' && this.actual.startsWith(expected)
+    this.#check(pass, `expected ${fmt(this.actual)} to start with ${fmt(expected)}`)
+  }
+
   toMatch(pattern) {
     const pass = typeof pattern === 'string' ? this.actual.includes(pattern) : pattern.test(this.actual)
     this.#check(pass, `expected ${fmt(this.actual)} to match ${pattern}`)
