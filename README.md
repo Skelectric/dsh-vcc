@@ -39,6 +39,7 @@ dsh plugin --profile <profile> add link:/path/to/dsh-vcc
   config:
     auto: true
     thresholdRatio: 0.95
+    headroomTokens: 0
     retainTokens: 25000
     maxTokens: 12000
 ```
